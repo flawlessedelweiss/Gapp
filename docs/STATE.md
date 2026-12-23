@@ -1,0 +1,26 @@
+# Gapp — Execution State
+
+- Current task: none — T01–T18 all complete
+- Done:
+  - T01 — Gradle 8.11.1 wrapper + version catalog, app module with conditional libXray source set, ProGuard rules, manifest, Hilt GappApp + MainActivity.
+  - T02 — libXray compile shim + fetch/build script, Geo asset seeds, DelegatingDialerController & LibXrayBridgeImpl, GeoAssetManager, LogRingBuffer, NetworkModule/XrayModule bindings, LibXrayBridgeTest.
+  - T03 — @Serializable domain models/enums, VpnState/backup models, NodeConfig validation helpers.
+  - T04 — ProtocolUriParser contract + VLESS/Trojan parsers (REALITY, Vision, WS, gRPC, XHTTP, IPv6) + unit tests.
+  - T05 — Vmess/Shadowsocks parsers, subscription Base64/header parsing, ShareUriParser, UriParser binding + tests.
+  - T06 — XrayConfigBuilder (flat outbounds, DNS/FakeDNS/IPv6/sniffing, fragment, routing presets/custom rules, port allocator) + schema tests.
+  - T07 — Room entities, converters, DAOs, GappDatabase, DatabaseModule + Robolectric tests.
+  - T08 — SettingsDataStore (18 PrefKeys), NodeRepository, RoutingRepository, RepositoryModule + tests.
+  - T09 — SubscriptionRepositoryImpl (OkHttp fetch, atomic refresh, node continuity) + MockWebServer/Robolectric tests.
+  - T10 — VpnNotificationHelper, NetworkHandoverMonitor, VpnControllerImpl state machine + XrayModule binding.
+  - T11 — Foreground GappVpnService (TUN builder, metrics, handover, core lifecycle), BootAlwaysOnReceiver + VpnSplitTunnelConfigTest.
+  - T12 — PingRepositoryImpl (SOCKS5 HTTP 204 timing, single/batch ping) + tests.
+  - T13 — Material 3 GappTheme, HomeViewModel/HomeScreen (hero/filter/cards/QR share) + Turbine tests.
+  - T14 — SubscriptionsViewModel/Screen, ZxingQrAnalyzer, QrScannerScreen (CameraX + permission flow).
+  - T15 — RoutingViewModel/RoutingScreen/AppPickerScreen (presets, country bypass, split-tunnel picker, custom-rule CRUD/reorder/validate). Verified complete; assembleDebug PASS.
+  - T16 — SettingsViewModel/Screen (DNS/DoH/direct DNS/IPv6/sniffing/fragment/MTU/port/pingURL/autoRefresh, core version, Loyalsoldier geo update, validated inputs + reloadIfConnected), LogsViewModel/Screen (filter, auto-scroll, copy, clear), GappNavHost (M3 NavigationBar + QrScanner/AppPicker/Logs), MainActivity (VPN prepare flow, POST_NOTIFICATIONS, ACTION_VIEW import).
+  - T17 — GappTileService (state/subtitle observation, prepare-or-node check onClick -> MainActivity EXTRA_START_VPN else toggle), SubscriptionRefreshWorker (@HiltWorker, retry on IOException), SubscriptionWorkScheduler (min-interval periodic work, CONNECTED constraint, UPDATE policy), manifest QS_TILE registration, GappApp reschedule on startup + autoRefreshSubs change.
+  - T18 — BackupRepositoryImpl (pretty-printed BackupPayload export, schema-version guard, VPN disconnect + atomic withTransaction restore + replaceAll + reschedule), RepositoryModule binding, SAF export/import in Settings (CreateDocument/OpenDocument + snackbar), BackupRepositoryTest (4 cases); fixed 4 pre-existing lint errors (notification permission check, Tile subtitle API-29 guard, deprecated collapse call suppression, camera uses-feature); full gate PASS.
+- Blockers: none
+- Env: export JAVA_HOME=/tmp/opencode/jdk-21.0.13.1+2 ANDROID_HOME=/tmp/opencode/android-sdk before ./gradlew
+- Last verified: `./gradlew testDebugUnitTest assembleDebug lintDebug --stacktrace` -> PASS (109 unit tests, 0 failures)
+- Instructions: Read docs/RULES.md & docs/ARCH.md first; execute only Current task; update TASKS.md/STATE.md only on exit code 0.
