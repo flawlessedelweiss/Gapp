@@ -88,6 +88,7 @@ import android.graphics.Color as AndroidColor
 fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
     onOpenQrScanner: () -> Unit = {},
+    onToggleConnection: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val clipboardManager = LocalClipboardManager.current
@@ -155,7 +156,7 @@ fun HomeScreen(
         ) {
             ConnectionHeroCard(
                 state = state,
-                onToggleConnection = viewModel::toggleConnection,
+                onToggleConnection = onToggleConnection,
                 onPingActiveTunnel = viewModel::pingActiveTunnel,
             )
             SubscriptionFilterRow(

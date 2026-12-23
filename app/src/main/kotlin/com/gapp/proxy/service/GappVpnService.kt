@@ -7,6 +7,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.app.ServiceCompat
 import com.gapp.proxy.R
 import com.gapp.proxy.core.model.AppSettings
@@ -275,7 +276,10 @@ class GappVpnService : VpnService() {
                 vpnController.trafficFlow.value,
             )
             true
-        } catch (_: Throwable) {
+        } catch (error: Throwable) {
+            val message = error.message ?: error::class.java.simpleName
+            Log.e(TAG, "Failed to start VPN session: $message", error)
+            logRingBuffer.append("VPN startup failed: $message")
             stopAuxiliaryJobs()
             runCatching { vpnController.stopCoreSession() }
             val pfd = tunInterface ?: pendingTun
@@ -488,6 +492,7 @@ class GappVpnService : VpnService() {
     }
 
     companion object {
+        private const val TAG = "GappVpnService"
         private const val IPV4_ADDRESS = "10.10.14.1"
         private const val IPV4_PREFIX = 24
         private const val IPV4_ROUTE = "0.0.0.0"

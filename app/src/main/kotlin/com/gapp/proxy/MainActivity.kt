@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
         requestNotificationPermissionIfNeeded()
         setContent {
             GappTheme {
-                GappNavHost()
+                GappNavHost(onToggleConnection = ::toggleVpnConnection)
             }
         }
         handleLaunchIntent(intent)
@@ -106,6 +106,14 @@ class MainActivity : ComponentActivity() {
         val state = vpnController.vpnState.value
         if (state is VpnState.Disconnected || state is VpnState.Error) {
             vpnController.connectSelected()
+        }
+    }
+
+    private fun toggleVpnConnection() {
+        when (vpnController.vpnState.value) {
+            is VpnState.Connected, is VpnState.Connecting -> vpnController.toggle()
+            is VpnState.Disconnected, is VpnState.Error -> requestVpnPermissionAndConnect()
+            is VpnState.Stopping -> Unit
         }
     }
 

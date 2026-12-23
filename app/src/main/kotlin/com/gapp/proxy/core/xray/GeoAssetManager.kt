@@ -60,7 +60,7 @@ class GeoAssetManager(
 
     private fun copyAssetIfMissing(name: String) {
         val target = File(geoDir, name)
-        if (target.isFile && target.length() > 0L) return
+        if (target.isFile && target.length() >= MIN_GEO_ASSET_BYTES) return
         val temp = File(geoDir, "$name.tmp")
         if (temp.exists()) temp.delete()
         try {
@@ -113,6 +113,7 @@ class GeoAssetManager(
     companion object {
         private const val GEOIP_NAME = "geoip.dat"
         private const val GEOSITE_NAME = "geosite.dat"
+        private const val MIN_GEO_ASSET_BYTES = 1_024L
         private const val USER_AGENT = "Gapp/1.0 (Xray-core)"
         private val ASSET_NAMES = listOf(GEOIP_NAME, GEOSITE_NAME)
     }

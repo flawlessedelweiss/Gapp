@@ -81,16 +81,15 @@ class GappTileService : TileService() {
 
     private suspend fun refreshTile(state: VpnState) {
         val tile = qsTile ?: return
-        if (tile.icon == null) {
-            tile.icon = Icon.createWithResource(
-                this,
-                android.R.drawable.ic_lock_lock,
-            )
-        }
-        tile.state = when (state) {
-            is VpnState.Connected, is VpnState.Connecting -> Tile.STATE_ACTIVE
-            is VpnState.Disconnected, is VpnState.Stopping -> Tile.STATE_INACTIVE
-            is VpnState.Error -> Tile.STATE_UNAVAILABLE
+        val active = state is VpnState.Connected || state is VpnState.Connecting
+        tile.icon = Icon.createWithResource(
+            this,
+            if (active) R.drawable.ic_gapp_vpn_tile_on else R.drawable.ic_gapp_vpn_tile_off,
+        )
+        tile.state = if (active) {
+            Tile.STATE_ACTIVE
+        } else {
+            Tile.STATE_INACTIVE
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.subtitle = when (state) {

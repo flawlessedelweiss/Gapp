@@ -294,7 +294,9 @@ class VpnControllerImpl(
             if (activeSession == null) {
                 nativeBridge.attachProtector(null)
                 _trafficFlow.value = TrafficSnapshot()
-                _vpnState.value = VpnState.Disconnected
+                if (_vpnState.value !is VpnState.Error) {
+                    _vpnState.value = VpnState.Disconnected
+                }
                 return@withLock
             }
             _vpnState.value = VpnState.Stopping
