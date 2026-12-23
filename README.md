@@ -36,6 +36,10 @@ The script creates `app/libs/libXray.aar` and updates the bundled `geoip.dat` an
 `geosite.dat` files. Without the AAR, Gradle uses a compile-only stub: the app
 builds, but it cannot establish a real VPN tunnel.
 
+## Contact
+
+moyoalterego@gmail.com
+
 ## License
 
 No license file has been added yet.
