@@ -48,6 +48,7 @@ private val bottomNavItems = listOf(
 
 @Composable
 fun GappNavHost(
+    onToggleConnection: () -> Unit,
     navController: NavHostController = rememberNavController(),
     modifier: Modifier = Modifier,
 ) {
@@ -102,6 +103,7 @@ fun GappNavHost(
                 composable<Route.Home> {
                     HomeScreen(
                         onOpenQrScanner = { navController.navigate(Route.QrScanner) },
+                        onToggleConnection = onToggleConnection,
                     )
                 }
                 composable<Route.Subscriptions> {

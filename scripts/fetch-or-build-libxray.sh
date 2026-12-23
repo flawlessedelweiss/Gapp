@@ -6,6 +6,7 @@ LIBXRAY_DIR="${LIBXRAY_DIR:-$ROOT_DIR/.libxray}"
 LIBXRAY_BUILD_REPO="${LIBXRAY_BUILD_REPO:-https://github.com/XTLS/libXray.git}"
 ANDROID_API="${LIBXRAY_ANDROID_API:-26}"
 OUTPUT_AAR="$ROOT_DIR/app/libs/libXray.aar"
+GEO_ASSETS_DIR="$ROOT_DIR/app/src/main/assets/geo"
 
 command -v git >/dev/null 2>&1 || { echo "git is required" >&2; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo "python3 is required" >&2; exit 1; }
@@ -20,6 +21,7 @@ fi
 git -C "$LIBXRAY_DIR" submodule update --init --recursive
 
 mkdir -p "$ROOT_DIR/app/libs"
+mkdir -p "$GEO_ASSETS_DIR"
 rm -f "$OUTPUT_AAR"
 
 (
@@ -35,3 +37,13 @@ fi
 
 cp -f "$AAR_PATH" "$OUTPUT_AAR"
 echo "copied $AAR_PATH -> $OUTPUT_AAR"
+
+for GEO_FILE in geoip.dat geosite.dat; do
+    SOURCE="$LIBXRAY_DIR/dat/$GEO_FILE"
+    if [ ! -s "$SOURCE" ]; then
+        echo "libXray build is missing geo data: $SOURCE" >&2
+        exit 1
+    fi
+    cp -f "$SOURCE" "$GEO_ASSETS_DIR/$GEO_FILE"
+    echo "copied $SOURCE -> $GEO_ASSETS_DIR/$GEO_FILE"
+done
