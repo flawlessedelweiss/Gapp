@@ -104,6 +104,29 @@ class SubscriptionRepositoryTest {
     }
 
     @Test
+    fun addAndRefresh_importsXrayJsonConfigArray() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .addHeader("Content-Type", "application/json")
+                .setBody(XRAY_JSON_SUBSCRIPTION),
+        )
+
+        val result = repository.addAndRefresh(
+            name = "JSON Subscription",
+            url = server.url("/json-subscription").toString(),
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals("JSON Subscription", result.getOrThrow().name)
+        val imported = nodeDao.getAll()
+        assertEquals(1, imported.size)
+        assertEquals("JSON Profile", imported.single().remark)
+        assertEquals(Protocol.VLESS, imported.single().protocol)
+        assertEquals("edge.example.test", imported.single().address)
+    }
+
+    @Test
     fun addAndRefresh_extractsQuotaTitleAndClampedIntervalHeaders() = runBlocking {
         val title = Base64.getEncoder().encodeToString("Provider Title".toByteArray(Charsets.UTF_8))
         server.enqueue(
@@ -320,6 +343,34 @@ class SubscriptionRepositoryTest {
     }
 
     companion object {
+        private const val XRAY_JSON_SUBSCRIPTION = """
+            [
+              {
+                "remarks": "JSON Profile",
+                "outbounds": [{
+                  "tag": "proxy",
+                  "protocol": "vless",
+                  "settings": {
+                    "vnext": [{
+                      "address": "edge.example.test",
+                      "port": 443,
+                      "users": [{"id": "11111111-1111-1111-1111-111111111111", "encryption": "none"}]
+                    }]
+                  },
+                  "streamSettings": {
+                    "network": "tcp",
+                    "security": "reality",
+                    "realitySettings": {
+                      "serverName": "cdn.example.test",
+                      "publicKey": "public-key",
+                      "shortId": "a1b2",
+                      "fingerprint": "chrome"
+                    }
+                  }
+                }]
+              }
+            ]
+        """
         private const val NODE_A =
             "vless://11111111-1111-1111-1111-111111111111@a.example.com:443" +
                 "?security=tls&type=ws&path=%2Fws#Node%20A"

@@ -184,24 +184,28 @@ class LibXrayBridgeImpl(
     ): Result<List<BatchPingResult>> = withContext(Dispatchers.IO) {
         if (items.isEmpty()) return@withContext Result.success(emptyList())
         runCatching {
-            val payload = buildJsonObject {
-                putJsonArray("configs") {
-                    items.forEach { item ->
-                        addJsonObject {
-                            put("xrayJson", item.xrayJson)
-                            put("outboundTag", item.outboundTag)
+            buildList {
+                items.chunked(MAX_PING_BATCH_ITEMS).forEach { batch ->
+                    val payload = buildJsonObject {
+                        putJsonArray("configs") {
+                            batch.forEach { item ->
+                                addJsonObject {
+                                    put("xrayJson", item.xrayJson)
+                                    put("outboundTag", item.outboundTag)
+                                }
+                            }
                         }
+                        put("timeout", timeoutSec)
+                        put("url", url)
+                        put("warm", false)
                     }
+                    val response = invoke("pingBatch", payload)
+                    if (!response.success) {
+                        throw IllegalStateException(response.error.ifBlank { "pingBatch failed" })
+                    }
+                    addAll(parsePingResults(response.data, batch))
                 }
-                put("timeout", timeoutSec)
-                put("url", url)
-                put("warm", false)
             }
-            val response = invoke("pingBatch", payload)
-            if (!response.success) {
-                throw IllegalStateException(response.error.ifBlank { "pingBatch failed" })
-            }
-            parsePingResults(response.data, items)
         }
     }
 
@@ -219,6 +223,7 @@ class LibXrayBridgeImpl(
         XrayApiV3.parseResponse(LibXray.invoke(XrayApiV3.buildRequest(method, payload)))
 
     companion object {
+        private const val MAX_PING_BATCH_ITEMS = 5
         private val controllersRegistered = AtomicBoolean(false)
     }
 }

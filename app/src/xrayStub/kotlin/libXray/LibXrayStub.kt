@@ -115,6 +115,9 @@ object LibXray {
         val url = (payload["url"] as? JsonPrimitive)?.contentOrNull
         if (url.isNullOrBlank()) return response(false, null, "url is required")
         val configs = payload["configs"] as? JsonArray ?: JsonArray(emptyList())
+        if (configs.size > MAX_PING_BATCH_CONFIGS) {
+            return response(false, null, "ping batch contains more than $MAX_PING_BATCH_CONFIGS configs")
+        }
         val timeoutSec = (payload["timeout"] as? JsonPrimitive)?.intOrNull ?: 5
         val baseLatency = timeoutSec * 5
         val results = buildJsonArray {
@@ -168,4 +171,5 @@ object LibXray {
         }.toString()
 
     private const val STUB_VERSION = "libXray-stub-26.0.0"
+    private const val MAX_PING_BATCH_CONFIGS = 5
 }

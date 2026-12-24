@@ -63,6 +63,7 @@ class ShareUriParser : UriParser {
         VmessUriParser(),
         ShadowsocksUriParser(),
     )
+    private val xrayConfigParser = XrayConfigSubscriptionParser()
 
     override fun parseSingle(uri: String): Result<ParsedShareNode> {
         val trimmed = uri.trim()
@@ -81,9 +82,14 @@ class ShareUriParser : UriParser {
         val direct = parseLines(payload)
         if (direct.isNotEmpty()) return direct
 
+        val jsonNodes = xrayConfigParser.parse(payload)
+        if (jsonNodes.isNotEmpty()) return jsonNodes
+
         val decoded = ShareBase64.decodeToString(payload) ?: return emptyList()
         val unwrapped = decoded.trim().removePrefix("\uFEFF")
         if (unwrapped.isEmpty()) return emptyList()
+        val decodedJsonNodes = xrayConfigParser.parse(unwrapped)
+        if (decodedJsonNodes.isNotEmpty()) return decodedJsonNodes
         return parseLines(unwrapped)
     }
 
