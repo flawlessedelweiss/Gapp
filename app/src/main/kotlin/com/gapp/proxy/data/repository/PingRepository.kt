@@ -190,7 +190,7 @@ class PingRepositoryImpl(
     }
 
     private companion object {
-        const val ALL_NODES_PING_TIMEOUT_SEC = 2
+        const val ALL_NODES_PING_TIMEOUT_SEC = 5
         const val NATIVE_PING_FAILURE_THRESHOLD_MS = 10_000
     }
 }

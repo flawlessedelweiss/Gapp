@@ -21,8 +21,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
@@ -53,11 +55,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -94,6 +98,11 @@ fun HomeScreen(
     val clipboardManager = LocalClipboardManager.current
     val snackbarHostState = remember { SnackbarHostState() }
     var shareNode by remember { mutableStateOf<NodeEntity?>(null) }
+    val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
+    val nodeGroups = remember(state.nodes) { groupNodesByRegion(state.nodes) }
+    val subscriptionNames = remember(state.subscriptions) {
+        state.subscriptions.associate { it.id to it.name }
+    }
 
     LaunchedEffect(state.message) {
         val message = state.message ?: return@LaunchedEffect
@@ -172,16 +181,42 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .weight(1f),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(items = state.nodes, key = { it.id }) { node ->
-                        NodeCard(
-                            node = node,
-                            selected = state.selectedNodeId == node.id,
-                            onClick = { viewModel.selectNode(node.id) },
-                            onShare = { shareNode = node },
-                            onDelete = { viewModel.deleteNode(node.id) },
-                        )
+                    nodeGroups.forEach { group ->
+                        val expanded = expandedGroups[group.key] == true
+                        if (group.nodes.size > 1) {
+                            val sourceName = if (state.selectedSubscriptionId == null) {
+                                group.subscriptionId?.let(subscriptionNames::get) ?: "Manual nodes"
+                            } else {
+                                null
+                            }
+                            item(key = "region:${group.key}") {
+                                RegionGroupHeader(
+                                    title = group.region,
+                                    sourceName = sourceName,
+                                    nodeCount = group.nodes.size,
+                                    bestLatencyMs = fastestNode(group.nodes)?.latencyMs
+                                        ?.takeIf { it > 0 },
+                                    expanded = expanded,
+                                    onSelectFastest = {
+                                        fastestNode(group.nodes)?.let { viewModel.selectNode(it.id) }
+                                    },
+                                    onToggleExpanded = { expandedGroups[group.key] = !expanded },
+                                )
+                            }
+                        }
+                        if (group.nodes.size == 1 || expanded) {
+                            items(items = group.nodes, key = { it.id }) { node ->
+                                NodeCard(
+                                    node = node,
+                                    selected = state.selectedNodeId == node.id,
+                                    onClick = { viewModel.selectNode(node.id) },
+                                    onShare = { shareNode = node },
+                                    onDelete = { viewModel.deleteNode(node.id) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -190,6 +225,63 @@ fun HomeScreen(
 
     shareNode?.let { node ->
         QrShareDialog(node = node, onDismiss = { shareNode = null })
+    }
+}
+
+@Composable
+private fun RegionGroupHeader(
+    title: String,
+    sourceName: String?,
+    nodeCount: Int,
+    bestLatencyMs: Int?,
+    expanded: Boolean,
+    onSelectFastest: () -> Unit,
+    onToggleExpanded: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+        tonalElevation = 1.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onSelectFastest)
+                    .padding(vertical = 4.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                val sourceLabel = sourceName?.let { "$it · " }.orEmpty()
+                val actionLabel = bestLatencyMs?.let { "fastest $it ms · tap to select" }
+                    ?: "tap to select fastest"
+                Text(
+                    text = "$sourceLabel$nodeCount nodes · $actionLabel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = onToggleExpanded) {
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
+                    contentDescription = if (expanded) "Collapse region" else "Expand region",
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
     }
 }
 
@@ -413,6 +505,7 @@ private fun NodeCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.secondaryContainer
@@ -420,13 +513,22 @@ private fun NodeCard(
                 MaterialTheme.colorScheme.surfaceVariant
             },
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (selected) 2.dp else 0.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(horizontal = 12.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Surface(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(48.dp),
+                shape = RoundedCornerShape(50),
+                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+            ) {}
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

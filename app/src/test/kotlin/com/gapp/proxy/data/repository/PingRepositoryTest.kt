@@ -309,6 +309,7 @@ class PingRepositoryTest {
 
         val call = vpnController.batchCalls.single()
         assertEquals(settingsStore.getSnapshot().pingUrl, call.url)
+        assertEquals(5, call.timeoutSec)
         assertEquals(listOf(nodeA, nodeB), call.items.map { it.nodeId })
         assertTrue(call.items.all { it.outboundTag == "proxy" })
         val root = TEST_JSON.parseToJsonElement(call.items[0].xrayJson).jsonObject
@@ -439,6 +440,7 @@ class PingRepositoryTest {
     private data class BatchCall(
         val items: List<BatchPingItem>,
         val url: String,
+        val timeoutSec: Int? = null,
     )
 
     private class FakeVpnController(
@@ -502,6 +504,17 @@ class PingRepositoryTest {
             url: String,
         ): Result<List<BatchPingResult>> {
             batchCalls += BatchCall(items.toList(), url)
+            return batchResult
+        }
+
+        override suspend fun runProtectedBatchPingWithProgress(
+            items: List<BatchPingItem>,
+            url: String,
+            timeoutSec: Int,
+            onBatchResults: suspend (List<BatchPingResult>) -> Unit,
+        ): Result<List<BatchPingResult>> {
+            batchCalls += BatchCall(items.toList(), url, timeoutSec)
+            batchResult.getOrNull()?.let { onBatchResults(it) }
             return batchResult
         }
 

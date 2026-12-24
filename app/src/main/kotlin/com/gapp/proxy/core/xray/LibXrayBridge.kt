@@ -217,7 +217,9 @@ class LibXrayBridgeImpl(
                     }
                     put("timeout", timeoutSec)
                     put("url", url)
-                    put("warm", false)
+                    // Measure a request on the established connection, excluding the
+                    // proxy and TLS handshakes that can inflate cold pings to 1000ms+.
+                    put("warm", true)
                 }
                 val response = invoke("pingBatch", payload)
                 if (!response.success) {

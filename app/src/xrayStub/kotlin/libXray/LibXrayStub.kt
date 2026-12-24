@@ -119,7 +119,8 @@ object LibXray {
             return response(false, null, "ping batch contains more than $MAX_PING_BATCH_CONFIGS configs")
         }
         val timeoutSec = (payload["timeout"] as? JsonPrimitive)?.intOrNull ?: 5
-        val baseLatency = timeoutSec * 5
+        val warm = (payload["warm"] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull() ?: false
+        val baseLatency = if (warm) 5 else timeoutSec * 5
         val results = buildJsonArray {
             configs.forEachIndexed { index, config ->
                 val xrayJson = ((config as? JsonObject)?.get("xrayJson") as? JsonPrimitive)?.contentOrNull

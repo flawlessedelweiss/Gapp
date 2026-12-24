@@ -116,6 +116,7 @@ class LibXrayBridgeTest {
         assertEquals(items.map { it.nodeId }, pings.map { it.nodeId })
         assertEquals(listOf(5, 5, 2), progressBatchSizes)
         assertTrue(pings.all { it.latencyMs >= 0 })
+        assertTrue("Warm ping should exclude the connection handshake: $pings", pings.all { it.latencyMs < 10 })
 
         assertEquals(0, bridge.resetConnections(listOf("10.0.0.2")).getOrThrow())
         assertTrue(bridge.coreVersion().isNotBlank())
