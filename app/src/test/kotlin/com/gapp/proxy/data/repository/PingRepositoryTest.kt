@@ -226,6 +226,21 @@ class PingRepositoryTest {
     }
 
     @Test
+    fun pingSingleNode_mapsNativePingFailureSentinelsToMinusOne() = runBlocking {
+        val errorNodeId = insertNode(remark = "Error", address = "error.example.com")
+        vpnController.batchResult = Result.success(listOf(BatchPingResult(errorNodeId, 10_000)))
+
+        assertEquals(-1, repository.pingSingleNode(errorNodeId).getOrThrow())
+        assertEquals(-1, nodeDao.getById(errorNodeId)!!.latencyMs)
+
+        val timeoutNodeId = insertNode(remark = "Timeout", address = "timeout.example.com")
+        vpnController.batchResult = Result.success(listOf(BatchPingResult(timeoutNodeId, 11_000)))
+
+        assertEquals(-1, repository.pingSingleNode(timeoutNodeId).getOrThrow())
+        assertEquals(-1, nodeDao.getById(timeoutNodeId)!!.latencyMs)
+    }
+
+    @Test
     fun pingSingleNode_returnsFailureWhenNodeDoesNotExist() = runBlocking {
         val result = repository.pingSingleNode(9_999L)
 

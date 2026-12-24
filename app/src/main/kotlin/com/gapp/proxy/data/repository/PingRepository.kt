@@ -91,48 +91,61 @@ class PingRepositoryImpl(
         latency
     }
 
-    override suspend fun pingAllNodes(subscriptionId: Long?): Result<Map<Long, Int>> = runCatching {
-        val allNodes = nodeDao.getAll()
-        val targets = if (subscriptionId == null) {
-            allNodes
-        } else {
-            allNodes.filter { it.subscriptionId == subscriptionId }
-        }
-        if (targets.isEmpty()) return@runCatching emptyMap()
-        val settings = settingsStore.getSnapshot()
-        val geoDirPath = geoAssetManager.geoDir.absolutePath
-        val items = ArrayList<BatchPingItem>(targets.size)
-        targets.forEach { node ->
-            val config = decodeNodeConfig(node) ?: return@forEach
-            if (config.validationError() != null) return@forEach
-            val xrayJson = try {
-                configBuilder.buildPingConfig(config, settings, geoDirPath)
-            } catch (_: Throwable) {
-                null
-            } ?: return@forEach
-            items += BatchPingItem(nodeId = node.id, xrayJson = xrayJson)
-        }
-        val latencies = LinkedHashMap<Long, Int>(targets.size)
-        if (items.isNotEmpty()) {
-            val results = try {
-                vpnController.runProtectedBatchPing(items, settings.pingUrl)
-            } catch (error: Throwable) {
-                Result.failure(error)
-            }.getOrElse { emptyList() }
-            val byNodeId = HashMap<Long, Int>(results.size)
-            results.forEach { result ->
-                byNodeId[result.nodeId] = normalizeLatency(result.latencyMs)
+    override suspend fun pingAllNodes(subscriptionId: Long?): Result<Map<Long, Int>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val allNodes = nodeDao.getAll()
+                val targets = if (subscriptionId == null) {
+                    allNodes
+                } else {
+                    allNodes.filter { it.subscriptionId == subscriptionId }
+                }
+                if (targets.isEmpty()) return@runCatching emptyMap()
+                val settings = settingsStore.getSnapshot()
+                val geoDirPath = geoAssetManager.geoDir.absolutePath
+                val items = ArrayList<BatchPingItem>(targets.size)
+                targets.forEach { node ->
+                    val config = decodeNodeConfig(node) ?: return@forEach
+                    if (config.validationError() != null) return@forEach
+                    val xrayJson = try {
+                        configBuilder.buildPingConfig(config, settings, geoDirPath)
+                    } catch (_: Throwable) {
+                        null
+                    } ?: return@forEach
+                    items += BatchPingItem(nodeId = node.id, xrayJson = xrayJson)
+                }
+
+                val latencies = LinkedHashMap<Long, Int>(targets.size)
+                if (items.isNotEmpty()) {
+                    runCatching {
+                        vpnController.runProtectedBatchPingWithProgress(
+                            items = items,
+                            url = settings.pingUrl,
+                            timeoutSec = ALL_NODES_PING_TIMEOUT_SEC,
+                        ) { batchResults ->
+                            batchResults.forEach { result ->
+                                val latency = normalizeLatency(result.latencyMs)
+                                latencies[result.nodeId] = latency
+                                nodeDao.updateLatency(result.nodeId, latency)
+                            }
+                        }
+                    }
+                    items.forEach { item ->
+                        if (!latencies.containsKey(item.nodeId)) {
+                            latencies[item.nodeId] = -1
+                            nodeDao.updateLatency(item.nodeId, -1)
+                        }
+                    }
+                }
+                targets.forEach { node ->
+                    if (!latencies.containsKey(node.id)) {
+                        latencies[node.id] = -1
+                        nodeDao.updateLatency(node.id, -1)
+                    }
+                }
+                latencies
             }
-            items.forEach { item ->
-                latencies[item.nodeId] = byNodeId[item.nodeId] ?: -1
-            }
         }
-        targets.forEach { node ->
-            if (!latencies.containsKey(node.id)) latencies[node.id] = -1
-            nodeDao.updateLatency(node.id, latencies[node.id] ?: -1)
-        }
-        latencies
-    }
 
     private fun isNodeConnected(nodeId: Long): Boolean =
         (vpnController.vpnState.value as? VpnState.Connected)?.nodeId == nodeId
@@ -170,5 +183,14 @@ class PingRepositoryImpl(
     private fun decodeNodeConfig(node: NodeEntity): NodeConfig? =
         runCatching { json.decodeFromString<NodeConfig>(node.configJson) }.getOrNull()
 
-    private fun normalizeLatency(latencyMs: Int): Int = if (latencyMs >= 0) latencyMs else -1
+    private fun normalizeLatency(latencyMs: Int): Int = when {
+        latencyMs < 0 || latencyMs >= NATIVE_PING_FAILURE_THRESHOLD_MS -> -1
+        latencyMs == 0 -> 1
+        else -> latencyMs
+    }
+
+    private companion object {
+        const val ALL_NODES_PING_TIMEOUT_SEC = 2
+        const val NATIVE_PING_FAILURE_THRESHOLD_MS = 10_000
+    }
 }

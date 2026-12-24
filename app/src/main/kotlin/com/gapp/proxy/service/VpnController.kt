@@ -48,6 +48,17 @@ interface VpnController {
         url: String,
     ): Result<List<BatchPingResult>>
 
+    suspend fun runProtectedBatchPingWithProgress(
+        items: List<BatchPingItem>,
+        url: String,
+        timeoutSec: Int,
+        onBatchResults: suspend (List<BatchPingResult>) -> Unit,
+    ): Result<List<BatchPingResult>> {
+        val result = runProtectedBatchPing(items, url)
+        result.getOrNull()?.let { onBatchResults(it) }
+        return result
+    }
+
     companion object {
         const val ACTION_START = "com.gapp.proxy.action.START_VPN"
         const val ACTION_STOP = "com.gapp.proxy.action.STOP_VPN"
@@ -330,6 +341,14 @@ class VpnControllerImpl(
     override suspend fun runProtectedBatchPing(
         items: List<BatchPingItem>,
         url: String,
+    ): Result<List<BatchPingResult>> =
+        runProtectedBatchPingWithProgress(items, url, DEFAULT_PING_BATCH_TIMEOUT_SEC) { }
+
+    override suspend fun runProtectedBatchPingWithProgress(
+        items: List<BatchPingItem>,
+        url: String,
+        timeoutSec: Int,
+        onBatchResults: suspend (List<BatchPingResult>) -> Unit,
     ): Result<List<BatchPingResult>> = withContext(Dispatchers.IO) {
         lifecycleMutex.withLock {
             if (items.isEmpty()) return@withLock Result.success(emptyList())
@@ -345,7 +364,7 @@ class VpnControllerImpl(
             }
             var resumeError: Throwable? = null
             val pingResult: Result<List<BatchPingResult>> = try {
-                nativeBridge.pingBatch(items, url)
+                nativeBridge.pingBatchWithProgress(items, url, timeoutSec, onBatchResults)
             } catch (error: Throwable) {
                 Result.failure(error)
             } finally {
@@ -402,6 +421,7 @@ class VpnControllerImpl(
 
     companion object {
         private const val DEFAULT_DIRECT_DNS = "8.8.8.8"
+        private const val DEFAULT_PING_BATCH_TIMEOUT_SEC = 5
         private const val VPN_SERVICE_CLASS_NAME = "com.gapp.proxy.service.GappVpnService"
     }
 }

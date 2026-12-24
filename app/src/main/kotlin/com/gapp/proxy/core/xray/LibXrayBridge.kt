@@ -43,6 +43,18 @@ interface XrayNativeBridge {
     suspend fun testConfig(xrayJson: String): Result<Unit>
     suspend fun resetConnections(keepLocalAddrs: List<String> = emptyList()): Result<Int>
     suspend fun pingBatch(items: List<BatchPingItem>, url: String, timeoutSec: Int = 5): Result<List<BatchPingResult>>
+
+    suspend fun pingBatchWithProgress(
+        items: List<BatchPingItem>,
+        url: String,
+        timeoutSec: Int,
+        onBatchResults: suspend (List<BatchPingResult>) -> Unit,
+    ): Result<List<BatchPingResult>> {
+        val result = pingBatch(items, url, timeoutSec)
+        result.getOrNull()?.let { onBatchResults(it) }
+        return result
+    }
+
     fun isRunning(): Boolean
     fun coreVersion(): String
 }
@@ -181,31 +193,41 @@ class LibXrayBridgeImpl(
         items: List<BatchPingItem>,
         url: String,
         timeoutSec: Int,
+    ): Result<List<BatchPingResult>> =
+        pingBatchWithProgress(items, url, timeoutSec) { }
+
+    override suspend fun pingBatchWithProgress(
+        items: List<BatchPingItem>,
+        url: String,
+        timeoutSec: Int,
+        onBatchResults: suspend (List<BatchPingResult>) -> Unit,
     ): Result<List<BatchPingResult>> = withContext(Dispatchers.IO) {
         if (items.isEmpty()) return@withContext Result.success(emptyList())
         runCatching {
-            buildList {
-                items.chunked(MAX_PING_BATCH_ITEMS).forEach { batch ->
-                    val payload = buildJsonObject {
-                        putJsonArray("configs") {
-                            batch.forEach { item ->
-                                addJsonObject {
-                                    put("xrayJson", item.xrayJson)
-                                    put("outboundTag", item.outboundTag)
-                                }
+            val allResults = ArrayList<BatchPingResult>(items.size)
+            items.chunked(MAX_PING_BATCH_ITEMS).forEach { batch ->
+                val payload = buildJsonObject {
+                    putJsonArray("configs") {
+                        batch.forEach { item ->
+                            addJsonObject {
+                                put("xrayJson", item.xrayJson)
+                                put("outboundTag", item.outboundTag)
                             }
                         }
-                        put("timeout", timeoutSec)
-                        put("url", url)
-                        put("warm", false)
                     }
-                    val response = invoke("pingBatch", payload)
-                    if (!response.success) {
-                        throw IllegalStateException(response.error.ifBlank { "pingBatch failed" })
-                    }
-                    addAll(parsePingResults(response.data, batch))
+                    put("timeout", timeoutSec)
+                    put("url", url)
+                    put("warm", false)
                 }
+                val response = invoke("pingBatch", payload)
+                if (!response.success) {
+                    throw IllegalStateException(response.error.ifBlank { "pingBatch failed" })
+                }
+                val batchResults = parsePingResults(response.data, batch)
+                allResults += batchResults
+                onBatchResults(batchResults)
             }
+            allResults
         }
     }
 

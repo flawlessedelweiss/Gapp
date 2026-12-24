@@ -105,8 +105,16 @@ class LibXrayBridgeTest {
         val items = (1L..12L).map { nodeId ->
             BatchPingItem(nodeId = nodeId, xrayJson = "{}")
         }
-        val pings = bridge.pingBatch(items, "https://cp.cloudflare.com/generate_204").getOrThrow()
+        val progressBatchSizes = mutableListOf<Int>()
+        val pings = bridge.pingBatchWithProgress(
+            items = items,
+            url = "https://cp.cloudflare.com/generate_204",
+            timeoutSec = 5,
+        ) { batch ->
+            progressBatchSizes += batch.size
+        }.getOrThrow()
         assertEquals(items.map { it.nodeId }, pings.map { it.nodeId })
+        assertEquals(listOf(5, 5, 2), progressBatchSizes)
         assertTrue(pings.all { it.latencyMs >= 0 })
 
         assertEquals(0, bridge.resetConnections(listOf("10.0.0.2")).getOrThrow())
